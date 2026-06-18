@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>حاسبة مساحة الحوائط</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+            background: #F4F6F8;
+            min-height: 100vh;
+            padding: 0;
+            margin: 0;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        body.dark {
+            background: #0B1220;
+            color: #E2E8F0;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button {
+            opacity: 0.6;
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            body {
+                background: white !important;
+                color: black !important;
+            }
+        }
+
+        .print-only {
+            display: none;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.2s ease-out;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        .animate-spin {
+            animation: spin 1s linear infinite;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            border-radius: 9999px;
+        }
+        body.light ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+        }
+        body.dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+
+        /* Utility for active scale */
+        .active\:scale-95:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="light">
+    <div id="app"></div>
+
+    <script>
+        // ============================================================
+        // STRINGS
+        // ============================================================
+        const STR = {
+            ar: {
+                title: "حاسبة مساحة الحوائط",
+                subtitle: "حساب سريع ودقيق لمساحة الجدران",
+                projectName: "اسم المشروع",
+                projectPlaceholder: "مثال: شقة العائلة",
+                date: "التاريخ",
+                notes: "ملاحظات",
+                notesPlaceholder: "أي ملاحظات إضافية...",
+                addWallTitle: "إضافة جدار جديد",
+                length: "الطول (م)",
+                height: "الارتفاع (م)",
+                doubleSide: "وجهان (الجدار من الجهتين)",
+                add: "إضافة الجدار",
+                preview: "المعاينة",
+                save: "حفظ",
+                cancel: "إلغاء",
+                edit: "تعديل",
+                delete: "حذف",
+                wallsListTitle: "قائمة الجدران",
+                noWalls: "لا توجد جدران بعد. أضف أول جدار أعلاه.",
+                wall: "جدار",
+                runningTotal: "الإجمالي التراكمي",
+                finalTotal: "الإجمالي النهائي",
+                wallsCount: "عدد الجدران",
+                sqm: "م²",
+                exportPdf: "طباعة / PDF",
+                exportExcel: "تصدير Excel",
+                print: "طباعة التقرير",
+                clearAll: "مسح كل الجدران",
+                confirmClearTitle: "تأكيد الحذف",
+                confirmClearBody: "هل تريد حذف جميع الجدران؟ هذا الإجراء لا يمكن التراجع عنه.",
+                confirmYes: "نعم، مسح الكل",
+                confirmNo: "إلغاء",
+                invalidLength: "أدخل طولاً أكبر من صفر",
+                invalidHeight: "أدخل ارتفاعاً أكبر من صفر",
+                loading: "جارٍ تحميل بياناتك المحفوظة...",
+                langToggle: "English",
+                printTitle: "تقرير حساب مساحة الحوائط",
+                printGenerated: "تاريخ الإنشاء",
+                col_n: "#",
+                col_length: "الطول (م)",
+                col_height: "الارتفاع (م)",
+                col_double: "وجهان",
+                col_area: "المساحة (م²)",
+                yes: "نعم",
+                no: "لا",
+                total: "الإجمالي",
+            },
+            en: {
+                title: "Wall Area Calculator",
+                subtitle: "Fast, precise wall surface area calculations",
+                projectName: "Project name",
+                projectPlaceholder: "e.g. Family apartment",
+                date: "Date",
+                notes: "Notes",
+                notesPlaceholder: "Any additional notes...",
+                addWallTitle: "Add a new wall",
+                length: "Length (m)",
+                height: "Height (m)",
+                doubleSide: "Double side (wall has two faces)",
+                add: "Add wall",
+                preview: "Preview",
+                save: "Save",
+                cancel: "Cancel",
+                edit: "Edit",
+                delete: "Delete",
+                wallsListTitle: "Wall list",
+                noWalls: "No walls yet. Add your first wall above.",
+                wall: "Wall",
+                runningTotal: "Running total",
+                finalTotal: "Final total",
+                wallsCount: "Walls",
+                sqm: "m²",
+                exportPdf: "Print / PDF",
+                exportExcel: "Export Excel",
+                print: "Print report",
+                clearAll: "Clear all walls",
+                confirmClearTitle: "Confirm deletion",
+                confirmClearBody: "Delete all walls? This cannot be undone.",
+                confirmYes: "Yes, clear all",
+                confirmNo: "Cancel",
+                invalidLength: "Enter a length greater than zero",
+                invalidHeight: "Enter a height greater than zero",
+                loading: "Loading your saved data...",
+                langToggle: "العربية",
+                printTitle: "Wall Area Calculation Report",
+                printGenerated: "Generated",
+                col_n: "#",
+                col_length: "Length (m)",
+                col_height: "Height (m)",
+                col_double: "Double side",
+                col_area: "Area (m²)",
+                yes: "Yes",
+                no: "No",
+                total: "Total",
+            },
+        };
+
+        // ============================================================
+        // THEMES
+        // ============================================================
+        const LIGHT = {
+            bg: "#F4F6F8",
+            grid: "rgba(30,58,95,0.06)",
+            surface: "#FFFFFF",
+            surfaceAlt: "#F8FAFC",
+            border: "#E2E8F0",
+            text: "#1E293B",
+            textMuted: "#64748B",
+            primary: "#1E3A5F",
+            primaryHover: "#16304D",
+            primaryText: "#FFFFFF",
+            accent: "#D97706",
+            success: "#15803D",
+            successBg: "#ECFDF5",
+            danger: "#DC2626",
+            dangerBg: "#FEF2F2",
+            inputBg: "#FFFFFF",
+        };
+
+        const DARK = {
+            bg: "#0B1220",
+            grid: "rgba(255,255,255,0)",
+            surface: "#131C2E",
+            surfaceAlt: "#0F1729",
+            border: "#243044",
+            text: "#E2E8F0",
+            textMuted: "#94A3B8",
+            primary: "#5B8DEF",
+            primaryHover: "#7CA4F2",
+            primaryText: "#0B1220",
+            accent: "#F59E0B",
+            success: "#34D399",
+            successBg: "#0F2A20",
+            danger: "#F87171",
+            dangerBg: "#2A1414",
+            inputBg: "#0F1729",
+        };
+
+        // ============================================================
+        // HELPERS
+        // ============================================================
+        function cleanNumber(n) {
+            if (n === null || n === undefined || !isFinite(n)) return 0;
+            return Math.round(n * 1e6) / 1e6;
+        }
+
+        function formatNum(n) {
+            const v = cleanNumber(n);
+            return v.toString();
+        }
+
+        function wallArea(w) {
+            return cleanNumber(w.length * w.height * (w.double ? 2 : 1));
+        }
+
+        function makeId() {
+            return 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+        }
+
+        function todayISO() {
+            const d = new Date();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return d.getFullYear() + '-' + m + '-' + day;
+        }
+
+        const STORAGE_KEY = 'wall-area-calculator-state';
+
+        // Simple storage with localStorage fallback
+        const storage = {
+            get: function(key) {
+                try {
+                    const value = localStorage.getItem(key);
+                    return value ? { value: value } : null;
+                } catch (e) {
+                    return null;
+                }
+            },
+            set: function(key, value) {
+                try {
+                    localStorage.setItem(key, value);
+                    return Promise.resolve();
+                } catch (e) {
+                    return Promise.reject(e);
+                }
+            }
+        };
+
+        // ============================================================
+        // APP STATE
+        // ============================================================
+        let state = {
+            lang: 'ar',
+            dark: false,
+            projectName: '',
+            date: todayISO(),
+            notes: '',
+            walls: [],
+            form: { length: '', height: '', double: false },
+            formErrors: {},
+            editingId: null,
+            loaded: false,
+            confirmClear: false,
+            saveTimer: null,
+        };
+
+        let renderTimeout = null;
+        let isRendering = false;
+
+        // ============================================================
+        // DOM REFS
+        // ============================================================
+        const app = document.getElementById('app');
+
+        // ============================================================
+        // RENDER ENGINE
+        // ============================================================
+        function getTheme() {
+            return state.dark ? DARK : LIGHT;
+        }
+
+        function getT() {
+            return STR[state.lang];
+        }
+
+        function getDir() {
+            return state.lang === 'ar' ? 'rtl' : 'ltr';
+        }
+
+        function getRunningTotals() {
+            let sum = 0;
+            return state.walls.map(function(w) {
+                sum = cleanNumber(sum + wallArea(w));
+                return sum;
+            });
+        }
+
+        function getTotal() {
+            const rt = getRunningTotals();
+            return rt.length ? rt[rt.length - 1] : 0;
+        }
+
+        function getFormPreview() {
+            const l = parseFloat(state.form.length);
+            const h = parseFloat(state.form.height);
+            if (!(l > 0) || !(h > 0)) return null;
+            return cleanNumber(l * h * (state.form.double ? 2 : 1));
+        }
+
+        // ----- Save -----
+        function saveState() {
+            if (!state.loaded) return;
+            if (state.saveTimer) {
+                clearTimeout(state.saveTimer);
+            }
+            state.saveTimer = setTimeout(function() {
+                try {
+                    const data = {
+                        projectName: state.projectName,
+                        date: state.date,
+                        notes: state.notes,
+                        walls: state.walls,
+                        dark: state.dark,
+                        lang: state.lang,
+                    };
+                    storage.set(STORAGE_KEY, JSON.stringify(data));
+                } catch (e) {
+                    console.error('Failed to save:', e);
+                }
+                state.saveTimer = null;
+            }, 500);
+        }
+
+        // ----- Load -----
+        function loadState() {
+            try {
+                const res = storage.get(STORAGE_KEY);
+                if (res && res.value) {
+                    const data = JSON.parse(res.value);
+                    if (typeof data.projectName === 'string') state.projectName = data.projectName;
+                    if (typeof data.date === 'string' && data.date) state.date = data.date;
+                    if (typeof data.notes === 'string') state.notes = data.notes;
+                    if (Array.isArray(data.walls)) state.walls = data.walls;
+                    if (typeof data.dark === 'boolean') state.dark = data.dark;
+                    if (data.lang === 'ar' || data.lang === 'en') state.lang = data.lang;
+                }
+            } catch (e) {
+                // No saved data
+            }
+            state.loaded = true;
+            render();
+        }
+
+        // ----- Handlers -----
+        function validateForm(f) {
+            const l = parseFloat(f.length);
+            const h = parseFloat(f.height);
+            const e = {};
+            if (!(l > 0)) e.length = getT().invalidLength;
+            if (!(h > 0)) e.height = getT().invalidHeight;
+            return e;
+        }
+
+        function handleAddWall() {
+            const e = validateForm(state.form);
+            state.formErrors = e;
+            if (Object.keys(e).length > 0) {
+                render();
+                return;
+            }
+            const newWall = {
+                id: makeId(),
+                length: parseFloat(state.form.length),
+                height: parseFloat(state.form.height),
+                double: state.form.double,
+            };
+            state.walls.push(newWall);
+            state.form = { length: '', height: '', double: false };
+            state.formErrors = {};
+            saveState();
+            render();
+        }
+
+        function handleDelete(id) {
+            state.walls = state.walls.filter(function(w) { return w.id !== id; });
+            if (state.editingId === id) state.editingId = null;
+            saveState();
+            render();
+        }
+
+        function handleSaveEdit(id, updated) {
+            state.walls = state.walls.map(function(w) {
+                if (w.id === id) {
+                    return { ...w, ...updated };
+                }
+                return w;
+            });
+            state.editingId = null;
+            saveState();
+            render();
+        }
+
+        function handleClearAll() {
+            state.walls = [];
+            state.confirmClear = false;
+            state.editingId = null;
+            saveState();
+            render();
+        }
+
+        function handleExportExcel() {
+            const t = getT();
+            const rows = state.walls.map(function(w, i) {
+                var row = {};
+                row[t.col_n] = i + 1;
+                row[t.col_length] = w.length;
+                row[t.col_height] = w.height;
+                row[t.col_double] = w.double ? t.yes : t.no;
+                row[t.col_area] = wallArea(w);
+                return row;
+            });
+            rows.push({});
+            var totalRow = {};
+            totalRow[t.col_n] = t.total;
+            totalRow[t.col_area] = getTotal();
+            rows.push(totalRow);
+
+            // Create CSV
+            var header = Object.keys(rows[0]);
+            var csvRows = [];
+            csvRows.push(header.join(','));
+            rows.forEach(function(row) {
+                var values = header.map(function(h) {
+                    var val = row[h] !== undefined ? row[h] : '';
+                    if (typeof val === 'string' && (val.includes(',') || val.includes('"') || val.includes('\n'))) {
+                        val = '"' + val.replace(/"/g, '""') + '"';
+                    }
+                    return val;
+                });
+                csvRows.push(values.join(','));
+            });
+
+            var csv = csvRows.join('\n');
+            var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            var link = document.createElement('a');
+            var filename = (state.projectName || 'wall-area-calculator').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename + '.csv';
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
+
+        function handlePrint() {
+            window.print();
+        }
+
+        // ============================================================
+        // RENDER FUNCTIONS
+        // ============================================================
+        function render() {
+            if (isRendering) return;
+            isRendering = true;
+
+            const theme = getTheme();
+            const t = getT();
+            const dir = getDir();
+            const total = getTotal();
+            const runningTotals = getRunningTotals();
+            const formPreview = getFormPreview();
+
+            // Update body class for dark/light
+            document.body.className = state.dark ? 'dark' : 'light';
+            document.dir = dir;
+            document.documentElement.lang = state.lang;
+
+            // Build HTML
+            var html = '';
+
+            // --- Styles (inline) ---
+            html += `
+                <style>
+                    .theme-bg { background-color: ${theme.bg}; }
+                    .theme-surface { background-color: ${theme.surface}; }
+                    .theme-surface-alt { background-color: ${theme.surfaceAlt}; }
+                    .theme-border { border-color: ${theme.border}; }
+                    .theme-text { color: ${theme.text}; }
+                    .theme-text-muted { color: ${theme.textMuted}; }
+                    .theme-primary { background-color: ${theme.primary}; color: ${theme.primaryText}; }
+                    .theme-primary-text { color: ${theme.primary}; }
+                    .theme-danger { color: ${theme.danger}; }
+                    .theme-success { color: ${theme.success}; }
+                    .theme-accent { background-color: ${theme.accent}; color: #fff; }
+                </style>
+            `;
+
+            // --- Loading ---
+            if (!state.loaded) {
+                html += `
+                    <div class="flex min-h-screen items-center justify-center theme-bg" style="display:flex;min-height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:12px;">
+                        <div style="width:32px;height:32px;border:3px solid ${theme.border};border-top-color:${theme.primary};border-radius:50%;animation:spin 1s linear infinite;"></div>
+                        <p style="color:${theme.textMuted};">${t.loading}</p>
+                    </div>
+                `;
+                app.innerHTML = html;
+                isRendering = false;
+                return;
+            }
+
+            // --- Main Layout ---
+            html += `
+                <div style="min-height:100vh;padding-bottom:48px;background-color:${theme.bg};color:${theme.text};transition:background 0.3s,color 0.3s;">
+                    ${state.dark ? '' : `
+                        <div style="position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(${theme.grid} 1px, transparent 1px),linear-gradient(90deg, ${theme.grid} 1px, transparent 1px);background-size:24px 24px;z-index:0;"></div>
+                    `}
+                    <div style="position:relative;z-index:1;">
+
+                    <!-- Header -->
+                    <header class="no-print" style="position:sticky;top:0;z-index:30;backdrop-filter:blur(12px);background-color:${theme.bg}E6;border-bottom:1px solid ${theme.border};">
+                        <div style="max-width:672px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <div style="display:flex;width:40px;height:40px;align-items:center;justify-content:center;border-radius:12px;background-color:${theme.primary};">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${theme.primaryText}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a1 1 0 0 1 .707-.293l6.586-6.586a1 1 0 0 1 1.414 0l6.586 6.586A1 1 0 0 1 20 11v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8z"/><path d="M12 15v2"/><path d="M8 15v2"/><path d="M16 15v2"/></svg>
+                                </div>
+                                <div>
+                                    <h1 style="font-size:16px;font-weight:800;line-height:1.2;color:${theme.text};">${t.title}</h1>
+                                    <p style="font-size:12px;line-height:1.2;color:${theme.textMuted};">${t.subtitle}</p>
+                                </div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:4px;">
+                                <button type="button" onclick="toggleLang()" style="display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:12px;border:none;background:transparent;color:${theme.textMuted};cursor:pointer;transition:opacity 0.2s;" title="${t.langToggle}">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                                </button>
+                                <button type="button" onclick="toggleDark()" style="display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:12px;border:none;background:transparent;color:${theme.textMuted};cursor:pointer;transition:opacity 0.2s;" title="${state.dark ? 'Light' : 'Dark'}">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${state.dark ? '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>' : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'}</svg>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main style="max-width:672px;margin:0 auto;padding:20px 16px;display:flex;flex-direction:column;gap:16px;">
+
+                        <!-- Project Info -->
+                        <section class="no-print" style="border-radius:16px;padding:16px;background-color:${theme.surface};border:1px solid ${theme.border};transition:background 0.3s,border 0.3s;">
+                            <div style="display:grid;grid-template-columns:1fr;gap:12px;">
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                    <div>
+                                        <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.projectName}</label>
+                                        <input type="text" value="${escapeHtml(state.projectName)}" onchange="setProjectName(this.value)" placeholder="${t.projectPlaceholder}" style="width:100%;border-radius:12px;padding:10px 12px;font-size:14px;outline:none;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">
+                                    </div>
+                                    <div>
+                                        <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.date}</label>
+                                        <input type="date" value="${state.date}" onchange="setDate(this.value)" style="width:100%;border-radius:12px;padding:10px 12px;font-size:14px;outline:none;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.notes}</label>
+                                    <textarea rows="2" onchange="setNotes(this.value)" placeholder="${t.notesPlaceholder}" style="width:100%;border-radius:12px;padding:10px 12px;font-size:14px;outline:none;resize:vertical;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">${escapeHtml(state.notes)}</textarea>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Add Wall Form -->
+                        <section class="no-print" style="border-radius:16px;padding:16px;background-color:${theme.surface};border:1px solid ${theme.border};transition:background 0.3s,border 0.3s;">
+                            <h2 style="margin-bottom:12px;font-size:14px;font-weight:700;color:${theme.text};">${t.addWallTitle}</h2>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                                <div>
+                                    <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.length}</label>
+                                    <input type="number" step="any" inputmode="decimal" value="${state.form.length}" onchange="setFormField('length', this.value)" placeholder="0.00" style="width:100%;border-radius:12px;padding:12px;font-size:18px;font-weight:600;outline:none;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${state.formErrors.length ? theme.danger : theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">
+                                    ${state.formErrors.length ? `<p style="margin-top:4px;font-size:12px;color:${theme.danger};">${state.formErrors.length}</p>` : ''}
+                                </div>
+                                <div>
+                                    <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.height}</label>
+                                    <input type="number" step="any" inputmode="decimal" value="${state.form.height}" onchange="setFormField('height', this.value)" placeholder="0.00" style="width:100%;border-radius:12px;padding:12px;font-size:18px;font-weight:600;outline:none;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${state.formErrors.height ? theme.danger : theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">
+                                    ${state.formErrors.height ? `<p style="margin-top:4px;font-size:12px;color:${theme.danger};">${state.formErrors.height}</p>` : ''}
+                                </div>
+                            </div>
+                            <div style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;border-radius:12px;padding:10px 12px;background-color:${theme.surfaceAlt};transition:background 0.3s;">
+                                <span style="font-size:14px;font-weight:500;color:${theme.text};">${t.doubleSide}</span>
+                                <button type="button" role="switch" aria-checked="${state.form.double}" onclick="toggleFormDouble()" style="position:relative;display:inline-flex;height:32px;width:56px;flex-shrink:0;align-items:center;border-radius:9999px;border:none;cursor:pointer;transition:background 0.2s;background-color:${state.form.double ? theme.primary : theme.border};">
+                                    <span style="display:inline-block;height:24px;width:24px;border-radius:50%;background:white;box-shadow:0 1px 3px rgba(0,0,0,0.2);transition:transform 0.2s;transform:${state.form.double ? 'translateX(28px)' : 'translateX(2px)'};"></span>
+                                </button>
+                            </div>
+                            ${formPreview !== null ? `
+                                <p style="margin-top:12px;font-size:14px;color:${theme.textMuted};">${t.preview}: <span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:${theme.primary};">${formatNum(parseFloat(state.form.length) || 0)} × ${formatNum(parseFloat(state.form.height) || 0)}${state.form.double ? ' × 2' : ''} = ${formatNum(formPreview)} ${t.sqm}</span></p>
+                            ` : ''}
+                            <button onclick="handleAddWall()" style="margin-top:16px;display:flex;width:100%;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:14px;font-size:16px;font-weight:700;border:none;cursor:pointer;background-color:${theme.primary};color:${theme.primaryText};transition:background 0.2s,transform 0.1s;" onmouseover="this.style.backgroundColor='${theme.primaryHover}'" onmouseout="this.style.backgroundColor='${theme.primary}'">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                                ${t.add}
+                            </button>
+                        </section>
+
+                        <!-- Wall List -->
+                        <section class="no-print" style="display:flex;flex-direction:column;gap:12px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
+                                <h2 style="font-size:14px;font-weight:700;color:${theme.text};">${t.wallsListTitle} ${state.walls.length > 0 ? '(' + state.walls.length + ')' : ''}</h2>
+                                ${state.walls.length > 0 ? `
+                                    <button onclick="setConfirmClear(true)" style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border:none;background:transparent;color:${theme.danger};cursor:pointer;">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                        ${t.clearAll}
+                                    </button>
+                                ` : ''}
+                            </div>
+                            ${state.walls.length === 0 ? `
+                                <div style="border-radius:16px;padding:32px;text-align:center;font-size:14px;background-color:${theme.surfaceAlt};color:${theme.textMuted};border:1px dashed ${theme.border};transition:background 0.3s,border 0.3s;">${t.noWalls}</div>
+                            ` : `
+                                <div style="display:flex;flex-direction:column;gap:10px;">
+                                    ${state.walls.map(function(w, i) {
+                                        return renderWallRow(w, i, runningTotals[i], theme, t);
+                                    }).join('')}
+                                </div>
+                            `}
+                        </section>
+
+                        <!-- Results -->
+                        <section style="border-radius:16px;padding:20px;background-color:${theme.surface};border:1px solid ${theme.border};transition:background 0.3s,border 0.3s;">
+                            <div style="margin-bottom:16px;height:6px;width:100%;border-radius:9999px;background-image:repeating-linear-gradient(${dir === 'rtl' ? 'to left' : 'to right'}, ${theme.accent} 0px, ${theme.accent} 2px, transparent 2px, transparent 10px);"></div>
+                            <div style="display:flex;align-items:flex-end;justify-content:space-between;">
+                                <div>
+                                    <p style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:${theme.textMuted};">${t.finalTotal}</p>
+                                    <p style="font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:800;font-variant-numeric:tabular-nums;color:${theme.success};">${formatNum(total)} <span style="font-size:20px;">${t.sqm}</span></p>
+                                </div>
+                                <div style="text-align:end;">
+                                    <p style="font-size:12px;font-weight:600;color:${theme.textMuted};">${t.wallsCount}</p>
+                                    <p style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;color:${theme.text};">${state.walls.length}</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Export Actions -->
+                        <section class="no-print" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                            <button onclick="handlePrint()" ${state.walls.length === 0 ? 'disabled' : ''} style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:14px;font-size:14px;font-weight:700;border:1.5px solid ${theme.border};background-color:${theme.surface};color:${theme.text};cursor:pointer;transition:all 0.2s;${state.walls.length === 0 ? 'opacity:0.4;cursor:default;' : ''}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 21h12M6 15h12M6 9l6 6 6-6"/></svg>
+                                ${t.print}
+                            </button>
+                            <button onclick="handlePrint()" ${state.walls.length === 0 ? 'disabled' : ''} style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:14px;font-size:14px;font-weight:700;border:1.5px solid ${theme.border};background-color:${theme.surface};color:${theme.text};cursor:pointer;transition:all 0.2s;${state.walls.length === 0 ? 'opacity:0.4;cursor:default;' : ''}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 21h12M6 15h12M6 9l6 6 6-6"/></svg>
+                                ${t.exportPdf}
+                            </button>
+                            <button onclick="handleExportExcel()" ${state.walls.length === 0 ? 'disabled' : ''} style="grid-column:span 2;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:14px;font-size:14px;font-weight:700;border:none;background-color:${theme.accent};color:#fff;cursor:pointer;transition:all 0.2s;${state.walls.length === 0 ? 'opacity:0.4;cursor:default;' : ''}">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-4M8 18v-4M16 18v-4"/></svg>
+                                ${t.exportExcel}
+                            </button>
+                        </section>
+
+                    </main>
+
+                    <!-- Print-only report -->
+                    <div class="print-only" style="padding:16px 8px;color:#000;">
+                        <h1 style="font-size:24px;font-weight:800;">${t.printTitle}</h1>
+                        ${state.projectName ? `<p style="margin-top:4px;font-size:14px;">${t.projectName}: ${escapeHtml(state.projectName)}</p>` : ''}
+                        ${state.date ? `<p style="font-size:14px;">${t.date}: ${state.date}</p>` : ''}
+                        ${state.notes ? `<p style="font-size:14px;">${t.notes}: ${escapeHtml(state.notes)}</p>` : ''}
+                        <p style="margin-bottom:16px;font-size:12px;color:#666;">${t.printGenerated}: ${todayISO()}</p>
+                        <table style="width:100%;border-collapse:collapse;font-size:14px;direction:${dir};">
+                            <thead>
+                                <tr>
+                                    <th style="border:1px solid #999;padding:6px 8px;text-align:start;">${t.col_n}</th>
+                                    <th style="border:1px solid #999;padding:6px 8px;text-align:start;">${t.col_length}</th>
+                                    <th style="border:1px solid #999;padding:6px 8px;text-align:start;">${t.col_height}</th>
+                                    <th style="border:1px solid #999;padding:6px 8px;text-align:start;">${t.col_double}</th>
+                                    <th style="border:1px solid #999;padding:6px 8px;text-align:start;">${t.col_area}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${state.walls.map(function(w, i) {
+                                    return `
+                                        <tr>
+                                            <td style="border:1px solid #999;padding:6px 8px;">${i + 1}</td>
+                                            <td style="border:1px solid #999;padding:6px 8px;">${formatNum(w.length)}</td>
+                                            <td style="border:1px solid #999;padding:6px 8px;">${formatNum(w.height)}</td>
+                                            <td style="border:1px solid #999;padding:6px 8px;">${w.double ? t.yes : t.no}</td>
+                                            <td style="border:1px solid #999;padding:6px 8px;font-weight:600;">${formatNum(wallArea(w))}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="4" style="border:1px solid #999;padding:8px;text-align:end;font-weight:700;">${t.finalTotal}</td>
+                                    <td style="border:1px solid #999;padding:8px;font-size:20px;font-weight:800;">${formatNum(total)} ${t.sqm}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    </div>
+                </div>
+            `;
+
+            // Confirm Modal
+            if (state.confirmClear) {
+                html += `
+                    <div style="position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background-color:rgba(0,0,0,0.5);">
+                        <div class="animate-fadeIn" style="width:100%;max-width:384px;border-radius:16px;padding:24px;background-color:${theme.surface};border:1px solid ${theme.border};box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${theme.danger}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                                <h3 style="font-size:18px;font-weight:700;color:${theme.text};">${t.confirmClearTitle}</h3>
+                            </div>
+                            <p style="margin-bottom:20px;font-size:14px;line-height:1.6;color:${theme.textMuted};">${t.confirmClearBody}</p>
+                            <div style="display:flex;gap:12px;">
+                                <button onclick="setConfirmClear(false)" style="flex:1;border-radius:12px;padding:12px;font-size:14px;font-weight:600;border:1px solid ${theme.border};background-color:${theme.surfaceAlt};color:${theme.text};cursor:pointer;">${t.confirmNo}</button>
+                                <button onclick="handleClearAll()" style="flex:1;border-radius:12px;padding:12px;font-size:14px;font-weight:600;border:none;background-color:${theme.danger};color:white;cursor:pointer;">${t.confirmYes}</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            app.innerHTML = html;
+            isRendering = false;
+        }
+
+        // ----- Render Wall Row -----
+        function renderWallRow(wall, index, runningTotal, theme, t) {
+            const isEditing = state.editingId === wall.id;
+            const area = wallArea(wall);
+
+            if (isEditing) {
+                // We need to render inline edit - we'll use a simpler approach with a separate edit state
+                // For this to work, we need to track draft state per wall
+                // We'll use a simple approach: render a form with the current wall data
+                const draftLength = state._editDraftLength !== undefined ? state._editDraftLength : String(wall.length);
+                const draftHeight = state._editDraftHeight !== undefined ? state._editDraftHeight : String(wall.height);
+                const draftDouble = state._editDraftDouble !== undefined ? state._editDraftDouble : wall.double;
+                const editErrors = state._editErrors || {};
+
+                return `
+                    <div style="border-radius:16px;padding:16px;background-color:${theme.surfaceAlt};border:2px solid ${theme.primary};transition:background 0.3s,border 0.3s;">
+                        <div style="margin-bottom:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                            <div>
+                                <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.length}</label>
+                                <input type="number" step="any" inputmode="decimal" value="${draftLength}" onchange="updateEditDraft('length', this.value)" style="width:100%;border-radius:12px;padding:8px 12px;font-size:18px;font-weight:600;outline:none;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${editErrors.length ? theme.danger : theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">
+                                ${editErrors.length ? `<p style="margin-top:4px;font-size:12px;color:${theme.danger};">${editErrors.length}</p>` : ''}
+                            </div>
+                            <div>
+                                <label style="display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:${theme.textMuted};">${t.height}</label>
+                                <input type="number" step="any" inputmode="decimal" value="${draftHeight}" onchange="updateEditDraft('height', this.value)" style="width:100%;border-radius:12px;padding:8px 12px;font-size:18px;font-weight:600;outline:none;background-color:${theme.inputBg};color:${theme.text};border:1.5px solid ${editErrors.height ? theme.danger : theme.border};transition:background 0.3s,color 0.3s,border 0.3s;">
+                                ${editErrors.height ? `<p style="margin-top:4px;font-size:12px;color:${theme.danger};">${editErrors.height}</p>` : ''}
+                            </div>
+                        </div>
+                        <div style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
+                            <span style="font-size:14px;font-weight:500;color:${theme.text};">${t.doubleSide}</span>
+                            <button type="button" role="switch" aria-checked="${draftDouble}" onclick="toggleEditDouble()" style="position:relative;display:inline-flex;height:32px;width:56px;flex-shrink:0;align-items:center;border-radius:9999px;border:none;cursor:pointer;transition:background 0.2s;background-color:${draftDouble ? theme.primary : theme.border};">
+                                <span style="display:inline-block;height:24px;width:24px;border-radius:50%;background:white;box-shadow:0 1px 3px rgba(0,0,0,0.2);transition:transform 0.2s;transform:${draftDouble ? 'translateX(28px)' : 'translateX(2px)'};"></span>
+                            </button>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <button onclick="saveEdit('${wall.id}')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px;font-size:14px;font-weight:700;border:none;background-color:${theme.primary};color:${theme.primaryText};cursor:pointer;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                                ${t.save}
+                            </button>
+                            <button onclick="cancelEdit()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px;font-size:14px;font-weight:700;border:1px solid ${theme.border};background-color:${theme.surface};color:${theme.text};cursor:pointer;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                                ${t.cancel}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div style="border-radius:16px;padding:16px;background-color:${theme.surface};border:1px solid ${theme.border};transition:background 0.3s,border 0.3s;">
+                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                        <div style="min-width:0;flex:1;">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                                <span style="display:inline-flex;height:24px;min-width:24px;align-items:center;justify-content:center;border-radius:9999px;padding:0 6px;font-size:12px;font-weight:700;background-color:${theme.bg};color:${theme.primary};">${index + 1}</span>
+                                <span style="font-size:14px;font-weight:600;color:${theme.textMuted};">${t.wall} ${index + 1}</span>
+                            </div>
+                            <p style="font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:${theme.text};">${formatNum(wall.length)} × ${formatNum(wall.height)}${wall.double ? ' × 2' : ''} = <span style="color:${theme.primary};">${formatNum(area)} ${t.sqm}</span></p>
+                            <p style="margin-top:4px;font-size:12px;color:${theme.textMuted};">${t.runningTotal}: <span style="font-family:'JetBrains Mono',monospace;font-weight:600;">${formatNum(runningTotal)} ${t.sqm}</span></p>
+                        </div>
+                        <div style="display:flex;flex-shrink:0;gap:4px;">
+                            <button onclick="startEdit('${wall.id}')" style="display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:12px;border:none;background:transparent;color:${theme.textMuted};cursor:pointer;transition:opacity 0.2s;" title="${t.edit}">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            </button>
+                            <button onclick="handleDelete('${wall.id}')" style="display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:12px;border:none;background:transparent;color:${theme.danger};cursor:pointer;transition:opacity 0.2s;" title="${t.delete}">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ============================================================
+        // ESCAPE HTML
+        // ============================================================
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        // ============================================================
+        // GLOBAL FUNCTIONS (called from inline onclick)
+        // ============================================================
+        window.toggleLang = function() {
+            state.lang = state.lang === 'ar' ? 'en' : 'ar';
+            saveState();
+            render();
+        };
+
+        window.toggleDark = function() {
+            state.dark = !state.dark;
+            saveState();
+            render();
+        };
+
+        window.setProjectName = function(val) {
+            state.projectName = val;
+            saveState();
+        };
+
+        window.setDate = function(val) {
+            state.date = val;
+            saveState();
+        };
+
+        window.setNotes = function(val) {
+            state.notes = val;
+            saveState();
+        };
+
+        window.setFormField = function(field, val) {
+            state.form[field] = val;
+            // Clear errors for this field
+            if (state.formErrors[field]) {
+                delete state.formErrors[field];
+                render();
+            }
+        };
+
+        window.toggleFormDouble = function() {
+            state.form.double = !state.form.double;
+            render();
+        };
+
+        window.setConfirmClear = function(val) {
+            state.confirmClear = val;
+            render();
+        };
+
+        window.startEdit = function(id) {
+            state.editingId = id;
+            const wall = state.walls.find(function(w) { return w.id === id; });
+            if (wall) {
+                state._editDraftLength = String(wall.length);
+                state._editDraftHeight = String(wall.height);
+                state._editDraftDouble = wall.double;
+                state._editErrors = {};
+            }
+            render();
+        };
+
+        window.updateEditDraft = function(field, val) {
+            state['_editDraft' + field.charAt(0).toUpperCase() + field.slice(1)] = val;
+            if (state._editErrors && state._editErrors[field]) {
+                delete state._editErrors[field];
+                render();
+            }
+        };
+
+        window.toggleEditDouble = function() {
+            state._editDraftDouble = !state._editDraftDouble;
+            render();
+        };
+
+        window.saveEdit = function(id) {
+            const draft = {
+                length: state._editDraftLength || '',
+                height: state._editDraftHeight || '',
+                double: state._editDraftDouble !== undefined ? state._editDraftDouble : false,
+            };
+            const l = parseFloat(draft.length);
+            const h = parseFloat(draft.height);
+            const errors = {};
+            if (!(l > 0)) errors.length = getT().invalidLength;
+            if (!(h > 0)) errors.height = getT().invalidHeight;
+            if (Object.keys(errors).length > 0) {
+                state._editErrors = errors;
+                render();
+                return;
+            }
+            handleSaveEdit(id, { length: l, height: h, double: draft.double });
+            state._editDraftLength = undefined;
+            state._editDraftHeight = undefined;
+            state._editDraftDouble = undefined;
+            state._editErrors = {};
+        };
+
+        window.cancelEdit = function() {
+            state.editingId = null;
+            state._editDraftLength = undefined;
+            state._editDraftHeight = undefined;
+            state._editDraftDouble = undefined;
+            state._editErrors = {};
+            render();
+        };
+
+        // Re-expose handlers to window
+        window.handleAddWall = handleAddWall;
+        window.handleDelete = handleDelete;
+        window.handleClearAll = handleClearAll;
+        window.handleExportExcel = handleExportExcel;
+        window.handlePrint = handlePrint;
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        loadState();
+
+        // Auto-save on form input changes (debounced via saveState)
+        // Override saveState to handle the auto-save
+        const originalSaveState = saveState;
+        saveState = function() {
+            if (!state.loaded) return;
+            if (state.saveTimer) {
+                clearTimeout(state.saveTimer);
+            }
+            state.saveTimer = setTimeout(function() {
+                try {
+                    const data = {
+                        projectName: state.projectName,
+                        date: state.date,
+                        notes: state.notes,
+                        walls: state.walls,
+                        dark: state.dark,
+                        lang: state.lang,
+                    };
+                    storage.set(STORAGE_KEY, JSON.stringify(data));
+                } catch (e) {
+                    console.error('Failed to save:', e);
+                }
+                state.saveTimer = null;
+            }, 500);
+        };
+
+        console.log('Wall Area Calculator loaded successfully!');
+    </script>
+</body>
+</html>
